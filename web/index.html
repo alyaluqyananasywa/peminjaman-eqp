@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Peminjaman Buku</title>
+  <style>
+    body { font-family: sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: grid; gap: .5rem; margin-bottom: 1.5rem; }
+    input, button { padding: .4rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #999; padding: .4rem; text-align: left; }
+    #pesan { color: #a00; min-height: 1.2rem; }
+  </style>
+</head>
+<body>
+  <h1>Peminjaman Buku</h1>
+  <form id="form">
+    <input id="judul" placeholder="Judul buku" required>
+    <input id="peminjam" placeholder="Nama peminjam" required>
+    <input id="tanggal" type="date" required>
+    <button type="submit">Catat peminjaman</button>
+  </form>
+  <p id="pesan"></p>
+  <table>
+    <thead><tr><th>ID</th><th>Judul</th><th>Peminjam</th><th>Tanggal</th><th>Status</th><th>Aksi</th></tr></thead>
+    <tbody id="daftar"></tbody>
+  </table>
+<script>
+const pesan = document.getElementById("pesan");
+
+async function panggil(url, opsi) {
+  const res = await fetch(url, opsi);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Terjadi kesalahan");
+  return data;
+}
+
+async function muat() {
+  try {
+    const data = await panggil("/loans");
+    const tbody = document.getElementById("daftar");
+    tbody.innerHTML = "";
+    for (const l of data) {
+      const tr = document.createElement("tr");
+      for (const v of [l.id, l.judul_buku, l.peminjam, l.tanggal_pinjam, l.status]) {
+        const td = document.createElement("td");
+        td.textContent = v;
+        tr.appendChild(td);
+      }
+      const aksi = document.createElement("td");
+      const ubah = document.createElement("button");
+      ubah.textContent = l.status === "dipinjam" ? "Tandai dikembalikan" : "Tandai dipinjam";
+      ubah.onclick = () => kirim("PUT", l.id, { status: l.status === "dipinjam" ? "dikembalikan" : "dipinjam" });
+      const hapus = document.createElement("button");
+      hapus.textContent = "Hapus";
+      hapus.onclick = () => kirim("DELETE", l.id);
+      aksi.append(ubah, " ", hapus);
+      tr.appendChild(aksi);
+      tbody.appendChild(tr);
+    }
+    pesan.textContent = "";
+  } catch (e) { pesan.textContent = e.message; }
+}
+
+async function kirim(metode, id, body) {
+  try {
+    await panggil("/loans/" + id, {
+      method: metode,
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    muat();
+  } catch (e) { pesan.textContent = e.message; }
+}
+
+document.getElementById("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    await panggil("/loans", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        judul_buku: document.getElementById("judul").value,
+        peminjam: document.getElementById("peminjam").value,
+        tanggal_pinjam: document.getElementById("tanggal").value,
+      }),
+    });
+    ev.target.reset();
+    muat();
+  } catch (e) { pesan.textContent = e.message; }
+});
+
+muat();
+</script>
+</body>
+</html>
